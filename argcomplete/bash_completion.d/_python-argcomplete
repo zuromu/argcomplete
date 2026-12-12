@@ -148,11 +148,32 @@ _python_argcomplete_global() {
     else
         # Reconstruct the unshifted words array from BUFFER to handle cases where
         # a helper completion function (like _python) has shifted the words array.
+        # BUFFER holds the whole line, so drop any earlier commands: only the words
+        # after the last command separator belong to the command being completed.
+        local buffer_line="${BUFFER[1,CURSOR]}"
+        local buffer_word
+        local local_line
         local -a local_words
-        local_words=( ${(z)BUFFER} )
+        local_words=()
+        for buffer_word in ${(z)buffer_line}; do
+            case "$buffer_word" in
+                ';'|'&'|'|'|'||'|'&&'|'|&'|'('|')'|$'\n')
+                    local_words=()
+                    ;;
+                *)
+                    local_words+=("$buffer_word")
+                    ;;
+            esac
+        done
         executable="${local_words[1]}"
         __python_argcomplete_expand_tilde_by_ref executable
         req_argv=( "${local_words[@]:1}" )
+        # The completer reads COMP_LINE, so hand it only the command under the
+        # cursor. Keep a trailing space: it tells the completer a new word started.
+        local_line="${(j: :)local_words}"
+        if [[ "${BUFFER[1,CURSOR]}" == *[[:space:]] ]]; then
+            local_line+=" "
+        fi
     fi
 
     local ARGCOMPLETE=0
@@ -207,8 +228,8 @@ _python_argcomplete_global() {
         if [[ -n "${ZSH_VERSION-}" ]]; then
             local completions
             completions=($(IFS="$IFS" \
-                COMP_LINE="$BUFFER" \
-                COMP_POINT="$CURSOR" \
+                COMP_LINE="$local_line" \
+                COMP_POINT="${#local_line}" \
                 _ARGCOMPLETE=$ARGCOMPLETE \
                 _ARGCOMPLETE_SHELL="zsh" \
                 _ARGCOMPLETE_SUPPRESS_SPACE=1 \

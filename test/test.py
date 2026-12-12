@@ -1919,6 +1919,10 @@ class TestZshGlobalImplicit(TestZsh, TestBashZshGlobalBase):
     init_cmd = f'fpath=( {zsh_fpath} "${{fpath[@]}}" ); autoload compinit; compinit -u'
     install_cmd = None
 
+    def test_completion_after_command_separator(self):
+        """Complete the command under the cursor even when BUFFER holds an earlier command."""
+        self.assertEqual(self.sh.run_command("echo 1; prog basic f\t"), "1\r\nfoo\r\n")
+
 
 class Shell:
     def __init__(self, shell):
